@@ -61,7 +61,8 @@ pnpm run release:preview  # print the changelog the next release would get
 
 ## Conciseness
 
-Prune verbose, keep correctness — code, comments, docs. A comment only for non-obvious intent; one
+Prune verbose, keep correctness — code, comments, docs. A comment only for non-obvious intent, and
+short — a block arguing for its own change is a commit message, not a comment; one
 idea per sentence; cut what wouldn't change what a reader does; delete history `git log` already
 holds — keep the rule, not the story. Never drop a caveat to save a line.
 
