@@ -8,17 +8,18 @@ wrapped promises and blocks until they settle. `hono` is a required peer depende
 
 ## Docs
 
-Three tiers, so a reader loads only what the task needs:
+Where knowledge lives, and when to reach for each:
 
-1. **`AGENTS.md`** (this file) — orientation and the rules that prevent defects. Read every session.
-2. **`.agentDocs/`** — depth that would bloat this file: module rationale, traps with their causes,
-   compatibility rules. Read on demand.
-3. **`README.md` / `docs/`** — for a person using the package, not for an agent.
+| tier | what it holds | when you use it |
+| --- | --- | --- |
+| `AGENTS.md` — this file | orientation and the rules that prevent defects | read every session; write when a rule is learned the hard way |
+| `.agentDocs/` | depth: module rationale, traps with their causes, compatibility | read on demand, before touching that area; write when a rule needs its reasoning kept |
+| `docs/` | how-to and reference for a person using this package | read when the task is user-facing; write in the same commit as the change |
+| `README.md` | the first read, for a person | write alongside `docs/` |
 
-**There is no `.agentDocs/` here yet and none is needed at this size.** Create one when a section
-above outgrows a screen or two: move the *reasoning* out and keep the *rule* here with a pointer to
-it — nobody reads a file they do not open. Each document opens with a one-line scope, and this file
-links it.
+- **One home per fact.** State the rule here, keep the reasoning in `.agentDocs/` and link it — never both.
+- **A dead pointer is a bug.** If the target is gone, delete the pointer rather than leave it.
+- Move depth behind a pointer once a section outgrows a screen or two; keep the rule inline.
 
 ## Commands
 
@@ -28,7 +29,9 @@ pnpm run check            # lint + test:types + vitest run --coverage; the gate 
 pnpm run test             # vitest watch mode (CI=true runs it once)
 pnpm run test:types       # tsc --noEmit
 pnpm run build            # tsdown -> dist/index.mjs + dist/index.d.mts
-pnpm run dev              # alias of `watch` -> NODE_ENV=dev tsx watch src/index.ts
+pnpm run start            # NODE_ENV=dev tsx src/index.ts — no watch
+pnpm run watch            # NODE_ENV=dev tsx watch src/index.ts
+pnpm run dev             # alias of `pnpm run watch`
 pnpm run release:check    # validate a version against package.json: `pnpm run release:check 2.2.0`
 pnpm run release:preview  # print the changelog the next release would get
 ```
@@ -37,34 +40,48 @@ pnpm run release:preview  # print the changelog the next release would get
 
 - `src/index.ts` — the whole package: `WaitUntilList`, `waitUntilMiddleware`, `waitUntil`.
 - `test/index.test.ts` — the suite; imports the entry as `#src/index.js` (a `.js` suffix on a `.ts` file).
-- `tsdown.config.ts` — build config; emits `dist/index.mjs` and `dist/index.d.mts`.
-- `vitest.config.ts` — test config; only excludes `tsdown.config.ts` from coverage.
-- `eslint.config.js` — `@antfu/eslint-config` with two relaxed style rules.
 - `.github/workflows/` — `ci.yml` (push/PR: lint, types, test) and `release.yml` (manual, below).
 
 ## Conventions
 
 - Conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, ...) — the changelog is derived from them.
-- ESLint via `@antfu/eslint-config` owns formatting: no Prettier, single quotes, 2-space indent.
+- ESLint (`@antfu/eslint-config`) owns lint and formatting — run `pnpm run lint` before claiming a change is clean.
 - `package.json` points `source` at `./src/index.ts` and `main`/`module`/`types` at the `dist/` build.
 
 ## How to work here
 
-- Check who calls it before you change it; say when impact is unclear rather than guessing.
-- Never overwrite or delete a large section you have not understood.
-- Don't invent requirements; surface what looks needed.
-- Report the risk, not only the change — correctness, security, operational, integration.
-- **Fix the root cause, not the instance.** One bug under many names (a copied helper, a rule stated
-  twice, a bypassed guard) is one class: one implementation, one guard.
-- **Verify before claiming, and say what you checked.** A green test proves only what it asserts — **break the thing it guards and watch it fail.** If it still passes, either the test is decoration or a different guard is running; find out which. Where a stub cannot answer the question, drive the real thing. Mark anything unverified as unverified.
-- Missing recall of this project? Read this file + `git log` before acting.
+- **Check the callers before you change anything.** Grep who uses it and which tests name it. If the
+  impact is unclear, say so — do not guess.
+- **Never overwrite or delete a large section you have not understood.** Read it, or say what you could
+  not determine and ask.
+- **Do not invent requirements.** Build what was asked; surface what else you notice and let it be
+  decided.
+- **Fix the class, not the instance.** A copied helper, a rule stated twice, a guard bypassed by a
+  second path is one problem: one implementation, one guard. That is the work, not a follow-up to ask
+  for. Stay inside the task rather than refactoring the world.
+- **Verify before claiming, and say what you checked.** A passing test is not evidence it pins
+  anything — **break the thing it guards and watch it fail.** If it still passes, either the test is
+  decoration or a different guard is running; find out which. Where a stub cannot answer the question,
+  drive the real thing.
+- **Never write an identifier from memory.** A commit hash, path, line number or version must be quoted
+  from the source; a plausible-looking invented one is worse than none.
+- **A stated blocker is a hypothesis, not a fact.** Re-test "cannot install X" / "tool unavailable"
+  before inheriting it, and never report a failure your own flag forced.
+- **Report the risk with the change** — correctness, security, operational and integration; plus what
+  you could not verify and every assumption you made. An unverified claim marked as such beats a
+  confident one that is wrong.
+- **Missing recall of this repo?** Read this file, `.agentDocs/` and `git log` before acting, then ask
+  1–3 focused questions rather than guessing at intent.
 
 ## Conciseness
 
-Prune verbose, keep correctness — code, comments, docs. A comment only for non-obvious intent, and
-short — a block arguing for its own change is a commit message, not a comment; one
-idea per sentence; cut what wouldn't change what a reader does; delete history `git log` already
-holds — keep the rule, not the story. Never drop a caveat to save a line.
+**Prune verbose, keep correctness** — code, comments, docs alike.
+
+- Code: a comment only for non-obvious *intent*, never to restate the line, and never long. A block
+  arguing for its own change is a commit message.
+- Docs: one idea per sentence. Cut anything that would not change what a reader does.
+- Delete history `git log` already holds — keep the *rule* that came out of it, not the story.
+- **Never drop a caveat to save a line.** Concise means no filler, not fewer facts.
 
 ## User-facing docs
 
