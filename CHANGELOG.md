@@ -1,6 +1,42 @@
 # Changelog
 
 
+## v2.1.5
+
+[compare changes](https://github.com/NamesMT/hono-wait-until/compare/v2.1.4...v2.1.5)
+
+### 🩹 Fixes
+
+- **release:** Validate canonical versions and order prereleases with semver ([25e4b40](https://github.com/NamesMT/hono-wait-until/commit/25e4b40))
+- **release:** Validate notes before pushing the commit and tag atomically ([1117ada](https://github.com/NamesMT/hono-wait-until/commit/1117ada))
+- Observe task failures immediately and settle each batch once ([0ead9fe](https://github.com/NamesMT/hono-wait-until/commit/0ead9fe))
+- Build distribution files for clean npm and pnpm packs ([80301d1](https://github.com/NamesMT/hono-wait-until/commit/80301d1))
+- Mark GitHub prereleases and publish them to npm next ([666fa13](https://github.com/NamesMT/hono-wait-until/commit/666fa13))
+
+### 📖 Documentation
+
+- Add the working-method, conciseness and user-docs rules ([0554680](https://github.com/NamesMT/hono-wait-until/commit/0554680))
+- Fix an invented command in AGENTS.md ([8c96dda](https://github.com/NamesMT/hono-wait-until/commit/8c96dda))
+- Make the README rule a preference, not a false description ([f935ebf](https://github.com/NamesMT/hono-wait-until/commit/f935ebf))
+- Add the three-tier docs convention ([e627e8a](https://github.com/NamesMT/hono-wait-until/commit/e627e8a))
+- **agent:** Canonical section names and order, and the method inline ([901f5b6](https://github.com/NamesMT/hono-wait-until/commit/901f5b6))
+- **agents:** Bound code-comment length, not just its topic ([c7e5895](https://github.com/NamesMT/hono-wait-until/commit/c7e5895))
+- Re-baseline agent docs onto canonical blocks ([512b60f](https://github.com/NamesMT/hono-wait-until/commit/512b60f))
+
+### 🏡 Chore
+
+- **devcontainer:** Migrate pnpm store mount to XDG ~/.local/share/pnpm ([15d5e0f](https://github.com/NamesMT/hono-wait-until/commit/15d5e0f))
+
+### ✅ Tests
+
+- **release:** Distinguish invalid versions from non-increasing updates ([f8f1d4d](https://github.com/NamesMT/hono-wait-until/commit/f8f1d4d))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+- Codex
+- NamesMT ([@NamesMT](https://github.com/NamesMT))
+
 ## v2.1.4
 
 [compare changes](https://github.com/NamesMT/hono-wait-until/compare/v2.1.3...v2.1.4)
