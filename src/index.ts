@@ -12,7 +12,7 @@ import { HTTPException } from 'hono/http-exception'
 export class WaitUntilList {
   private settled = false
 
-  private promises: Promise<unknown>[] = []
+  private promises: Promise<PromiseSettledResult<unknown>>[] = []
 
   /**
    * Add a promise to the list.
@@ -22,7 +22,11 @@ export class WaitUntilList {
     if (this.settled)
       throw new Error('WaitUntilList is already settled')
 
-    this.promises.push(promise)
+    // A task can reject while the request handler is still running.
+    this.promises.push(promise.then(
+      value => ({ status: 'fulfilled' as const, value }),
+      reason => ({ status: 'rejected' as const, reason }),
+    ))
   }
 
   /**
@@ -30,10 +34,12 @@ export class WaitUntilList {
    * Handles promises added while settling (mutable list).
    */
   waitUntilSettled = async (): Promise<PromiseSettledResult<unknown>[]> => {
-    let results: PromiseSettledResult<unknown>[]
+    const results: PromiseSettledResult<unknown>[] = []
     do {
-      results = await Promise.allSettled(this.promises)
-    } while (results.length !== this.promises.length)
+      const batch = await Promise.all(this.promises.slice(results.length))
+      for (const result of batch)
+        results.push(result)
+    } while (results.length < this.promises.length)
 
     this.settled = true
     return results

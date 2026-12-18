@@ -1,67 +1,38 @@
-import type { WaitUntilList } from '#src/index.js'
-import { waitUntil, waitUntilMiddleware } from '#src/index.js'
-import { sleep } from '@namesmt/utils'
+import { waitUntil, WaitUntilList, waitUntilMiddleware } from '#src/index.js'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 
-const flags: Record<string, any> = {}
-// Note: the tests are running optimistically, in hope that the shim and `hono`'s middleware system and latency work correctly,
-describe('basic runs should work', () => {
-  const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
-    .use(waitUntilMiddleware())
-    .get('/context', async (c) => {
-      flags.context = false
+describe('blocking middleware', () => {
+  it.each(['context', 'helper'])('waits for tasks registered via %s', async (method) => {
+    const task = Promise.withResolvers<void>()
+    const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
+      .use(waitUntilMiddleware())
+      .get('/', (c) => {
+        if (method === 'context')
+          c.get('waitUntilList').waitUntil(task.promise)
+        else
+          waitUntil(task.promise, c)
+        return c.text('OK')
+      })
 
-      const waitUntilList = c.get('waitUntilList')
-      waitUntilList.waitUntil(sleep(150).then(() => flags.context = true))
-
-      return c.text(`Hello - ${flags.context}`)
-    })
-    .get('/helper', async (c) => {
-      flags.helper = false
-
-      waitUntil(sleep(150).then(() => flags.helper = true), c)
-
-      return c.text(`Hello - ${flags.helper}`)
-    })
-    .get('/error', async (c) => {
-      const throwErr = async () => {
-        throw new Error('Sample error')
-      }
-      waitUntil(throwErr(), c)
-
-      return c.text('OK')
-    })
-
-  it('using waitUntil via context variable', async () => {
-    const start = performance.now()
-    const context = await app.request('/context')
-    const time = performance.now() - start
-
-    // The request should block until the waitList settles (~150ms sleep)
-    expect(time).toBeGreaterThanOrEqual(100)
-    //   The flag should be false here
-    expect(await context.text()).toBe('Hello - false')
-    // The flag should be true
-    expect(flags.context).toBe(true)
+    const received = vi.fn()
+    const response = Promise.resolve(app.request('/')).then(received)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(received).not.toHaveBeenCalled()
+    task.resolve()
+    await response
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ status: 200 }))
   })
 
-  it('using waitUntil via helper function', async () => {
-    const start = performance.now()
-    const context = await app.request('/helper')
-    const time = performance.now() - start
-
-    // The request should block until the waitList settles (~150ms sleep)
-    expect(time).toBeGreaterThanOrEqual(100)
-    //   The flag should be false here
-    expect(await context.text()).toBe('Hello - false')
-    // The flag should be true
-    expect(flags.helper).toBe(true)
-  })
-
-  it('error thrown in .waitUntilSettled()', async () => {
+  it('reports task failures as HTTP 500', async () => {
+    const app = new Hono()
+      .use(waitUntilMiddleware())
+      .get('/error', (c) => {
+        waitUntil(Promise.reject(new Error('Sample error')), c)
+        return c.text('OK')
+      })
     const context = await app.request('/error')
-
+    expect(context.status).toBe(500)
     expect(await context.text()).toBe('Some async tasks were rejected')
   })
 })
@@ -90,6 +61,7 @@ describe('native waitUntil fallthrough', () => {
   })
 
   it('does not block when native waitUntil is available', async () => {
+    const task = Promise.withResolvers<void>()
     const nativeWaitUntil = vi.fn()
     const executionCtx = {
       waitUntil: nativeWaitUntil,
@@ -100,16 +72,40 @@ describe('native waitUntil fallthrough', () => {
     const app = new Hono()
       .use(waitUntilMiddleware())
       .get('/native', async (c) => {
-        waitUntil(sleep(150), c)
+        waitUntil(task.promise, c)
         return c.text('OK')
       })
 
-    const start = performance.now()
-    await app.request('/native', {}, {}, executionCtx as any)
-    const time = performance.now() - start
+    const response = await app.request('/native', {}, {}, executionCtx as any)
+    expect(response.status).toBe(200)
+    expect(nativeWaitUntil).toHaveBeenCalledWith(task.promise)
+    task.resolve()
+  })
+})
 
-    // Native waitUntil is fire-and-forget: the request must NOT block for 150ms.
-    expect(time).toBeLessThan(150)
-    expect(nativeWaitUntil).toHaveBeenCalledTimes(1)
+describe('waitUntil list', () => {
+  it('observes rejections at registration even before the handler returns', async () => {
+    const list = new WaitUntilList()
+    const task = Promise.resolve('result')
+    const then = vi.spyOn(task, 'then')
+    list.waitUntil(task)
+    expect(then).toHaveBeenCalledWith(expect.any(Function), expect.any(Function))
+    await expect(list.waitUntilSettled()).resolves.toEqual([{ status: 'fulfilled', value: 'result' }])
+  })
+
+  it('drains new tasks once in registration order and closes the list', async () => {
+    const list = new WaitUntilList()
+    const first = Promise.withResolvers<number>()
+    const observed = vi.spyOn(first.promise, 'then')
+    list.waitUntil(first.promise)
+    const result = list.waitUntilSettled()
+    list.waitUntil(Promise.reject(new Error('later')))
+    first.resolve(42)
+    expect(await result).toEqual([
+      { status: 'fulfilled', value: 42 },
+      { status: 'rejected', reason: new Error('later') },
+    ])
+    expect(observed).toHaveBeenCalledTimes(1)
+    expect(() => list.waitUntil(Promise.resolve())).toThrow('already settled')
   })
 })

@@ -12,6 +12,8 @@ It **automatically falls through to the platform's native `waitUntil`** (Cloudfl
 
 On runtimes without a native `waitUntil` (Node, AWS Lambda, ...), it shims one: the middleware collects all wrapped promises and blocks until they settle before returning the response, so the platform won't kill your app with uncompleted async tasks.
 
+The shim observes rejections as soon as you register a task. Tasks registered while earlier work settles are included in the same request. Results follow registration order.
+
 ## Usage
 ### Install package:
 ```sh
