@@ -87,11 +87,21 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
     const waitUntilList = new WaitUntilList()
     c.set('waitUntilList', waitUntilList)
 
-    await next()
+    const errorsFound: unknown[] = []
+    try {
+      await next()
+    }
+    finally {
+      // Drain even when the application's error handler rethrows.
+      for (const result of await waitUntilList.waitUntilSettled()) {
+        if (result.status === 'rejected')
+          errorsFound.push(result.reason)
+      }
+      if (errorsFound.length)
+        console.error(errorsFound)
+    }
 
-    const errorsFound = (await waitUntilList.waitUntilSettled()).filter(e => e.status === 'rejected').map(e => e.reason)
-    if (errorsFound.length > 0) {
-      console.error(errorsFound)
+    if (errorsFound.length) {
       throw new HTTPException(500, { message: 'Some async tasks were rejected', cause: errorsFound })
     }
   })

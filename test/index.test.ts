@@ -109,3 +109,26 @@ describe('waitUntil list', () => {
     expect(() => list.waitUntil(Promise.resolve())).toThrow('already settled')
   })
 })
+
+it('drains registered work before propagating a rethrown request error', async () => {
+  const task = Promise.withResolvers<void>()
+  const failure = new Error('request failed')
+  const app = new Hono()
+    .use(waitUntilMiddleware())
+    .get('/', (c) => {
+      waitUntil(task.promise, c)
+      throw failure
+    })
+    .onError((err) => {
+      throw err
+    })
+
+  const caught = vi.fn()
+  const request = Promise.resolve(app.request('/')).catch(caught)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const failedEarly = caught.mock.calls.length > 0
+  task.resolve()
+  await request
+  expect(failedEarly).toBe(false)
+  expect(caught).toHaveBeenCalledWith(failure)
+})

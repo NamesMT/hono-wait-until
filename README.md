@@ -51,7 +51,9 @@ const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
   })
 ```
 
-If any of the wrapped async tasks rejects, the middleware logs the errors and responds with a `500` (`Some async tasks were rejected`).
+If the request handler propagates an error, the middleware waits for registered work and logs task failures before rethrowing the original request error.
+
+Otherwise, if any of the wrapped async tasks rejects, the middleware logs the errors and responds with a `500` (`Some async tasks were rejected`).
 
 ### Native `waitUntil` fallthrough
 
