@@ -174,7 +174,7 @@
 
 ### ❤️ Contributors
 
-- NamesMT <dangquoctrung123@gmail.com>
+- NamesMT ([@NamesMT](https://github.com/NamesMT))
 
 ## v1.0.0
 
