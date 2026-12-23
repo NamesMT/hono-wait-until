@@ -104,6 +104,6 @@ push, GitHub release and npm publish. One-time trusted-publisher setup is in the
 - `waitUntilMiddleware({ continueWithoutSettled: true })` never waits: it is only safe where the process outlives the response, so not on AWS Lambda.
 - `waitUntil()` re-resolves the native `waitUntil` on every call, so it is safe without the middleware on Cloudflare, Netlify and Vercel.
 - `waitUntil()` throws when there is no native `waitUntil` and the middleware was not applied.
-- A rejected wrapped promise makes the middleware log the reasons and throw `HTTPException(500, 'Some async tasks were rejected')`, so the request fails after the response was produced.
+- A rejected wrapped promise makes the middleware log the reasons and throw `HTTPException(500, 'Some async tasks were rejected')`, so the request fails after the response was produced. A response of 400 or higher is kept and `c.error` is set instead: `hono-adapter-aws-lambda` rejects a trigger invocation based on it.
 - `WaitUntilList.waitUntilSettled()` marks the list settled and `waitUntil()` on a settled list throws `WaitUntilList is already settled`.
 - `repository.url` must keep the canonical `NamesMT` casing — with `--provenance`, npm fails the publish when the URL owner does not match the GitHub owner.

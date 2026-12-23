@@ -140,7 +140,13 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
     }
 
     if (errorsFound.length) {
-      throw new HTTPException(500, { message: 'Some async tasks were rejected', cause: errorsFound })
+      const failure = new HTTPException(500, { message: 'Some async tasks were rejected', cause: errorsFound })
+      // The request already failed: keep its own error, which says more to the caller.
+      if (c.finalized && c.res.status >= 400) {
+        c.error ??= failure
+        return
+      }
+      throw failure
     }
   })
 }
