@@ -102,6 +102,13 @@ function runDetached(promise: Promise<unknown>): void {
   promise.then(undefined, reason => console.error(reason))
 }
 
+/** Hono copies the headers of a replaced response to the new one, which has a different body. */
+function discardResponse(c: Context): void {
+  for (const name of ['content-length', 'content-encoding', 'content-range', 'etag'])
+    c.header(name, undefined)
+  c.res.body?.cancel().catch(() => {})
+}
+
 export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
   return createMiddleware(async (c, next) => {
     // The platform keeps execution alive for us, so there is nothing to block on.
@@ -146,6 +153,8 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
         c.error ??= failure
         return
       }
+      if (c.finalized)
+        discardResponse(c)
       throw failure
     }
   })

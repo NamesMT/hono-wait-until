@@ -2,6 +2,7 @@ import type { Context, Handler } from 'hono'
 import { waitUntil, WaitUntilList, waitUntilMiddleware } from '#src/index.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { streamText } from 'hono/streaming'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 describe('blocking middleware', () => {
@@ -161,6 +162,29 @@ describe('failed tasks and the response', () => {
     const response = await app.request('/')
     expect(response.status).toBe(status)
     expect(await response.text()).toBe('original')
+  })
+
+  it('drops the headers that describe the replaced body', async () => {
+    const app = new Hono().use(waitUntilMiddleware()).get('/', (c) => {
+      failTask(c)
+      return c.body('abc', 201, { 'content-length': '3', 'content-encoding': 'gzip', 'etag': '"abc"', 'x-request-id': '1' })
+    })
+    const response = await app.request('/')
+    expect(response.status).toBe(500)
+    expect(Object.fromEntries(response.headers)).toEqual({ 'content-type': 'text/plain;charset=UTF-8', 'x-request-id': '1' })
+  })
+
+  it('aborts the stream of a replaced response', async () => {
+    const aborted = vi.fn()
+    const app = new Hono().use(waitUntilMiddleware()).get('/', (c) => {
+      failTask(c)
+      return streamText(c, async (stream) => {
+        stream.onAbort(aborted)
+        await stream.sleep(5)
+      })
+    })
+    expect((await app.request('/')).status).toBe(500)
+    expect(aborted).toHaveBeenCalledOnce()
   })
 
   // hono-adapter-aws-lambda decides from `c.error` whether to reject a trigger invocation.
