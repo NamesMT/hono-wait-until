@@ -110,7 +110,12 @@ function runDetached(promise: Promise<unknown>): void {
 
 /** Hono copies the headers of a replaced response to the new one, which has a different body. */
 function discardResponse(c: Context): void {
-  for (const name of ['content-length', 'content-encoding', 'content-range', 'etag'])
+  // Headers of a response whose body is being read cannot be changed.
+  if (c.res.body?.locked) {
+    c.res = undefined
+    return
+  }
+  for (const name of ['cache-control', 'content-length', 'content-encoding', 'content-range', 'etag', 'last-modified'])
     c.header(name, undefined)
   c.res.body?.cancel().catch(() => {})
 }

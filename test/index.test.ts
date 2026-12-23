@@ -167,7 +167,7 @@ describe('failed tasks and the response', () => {
   it('drops the headers that describe the replaced body', async () => {
     const app = new Hono().use(waitUntilMiddleware()).get('/', (c) => {
       failTask(c)
-      return c.body('abc', 201, { 'content-length': '3', 'content-encoding': 'gzip', 'etag': '"abc"', 'x-request-id': '1' })
+      return c.body('abc', 201, { 'content-length': '3', 'content-encoding': 'gzip', 'etag': '"abc"', 'cache-control': 'public', 'last-modified': 'x', 'x-request-id': '1' })
     })
     const response = await app.request('/')
     expect(response.status).toBe(500)
@@ -185,6 +185,18 @@ describe('failed tasks and the response', () => {
     })
     expect((await app.request('/')).status).toBe(500)
     expect(aborted).toHaveBeenCalledOnce()
+  })
+
+  it('reports the task failure when the replaced body is being read', async () => {
+    const app = new Hono().use(waitUntilMiddleware()).get('/', (c) => {
+      failTask(c)
+      const response = new Response('abc')
+      response.body!.getReader()
+      return response
+    }).onError((error, c) => c.text(error.message, 500))
+    const response = await app.request('/')
+    expect(response.status).toBe(500)
+    expect(await response.text()).toBe('Some async tasks were rejected')
   })
 
   // hono-adapter-aws-lambda decides from `c.error` whether to reject a trigger invocation.
