@@ -8,9 +8,9 @@
 
 **hono-wait-until** provides a `waitUntil` helper + middleware that make background/async work survive after the response returns.
 
-It **automatically falls through to the platform's native `waitUntil`** (Cloudflare Workers, Deno, Bun, Netlify, Vercel Edge, ...) via `c.executionCtx.waitUntil` when available — no shim, no blocking.
+It **automatically falls through to the platform's native `waitUntil`** (Cloudflare, Netlify, Vercel) when available — no shim, no blocking.
 
-On runtimes without a native `waitUntil` (Node, AWS Lambda, ...), it shims one: the middleware collects all wrapped promises and blocks until they settle before returning the response, so the platform won't kill your app with uncompleted async tasks.
+On runtimes without a native `waitUntil` (Node, Bun, Deno, AWS Lambda, ...), it shims one: the middleware collects all wrapped promises and blocks until they settle before returning the response, so the platform won't kill your app with uncompleted async tasks.
 
 The shim observes rejections as soon as you register a task. Tasks registered while earlier work settles are included in the same request. Results follow registration order.
 
@@ -57,12 +57,18 @@ Otherwise, if any of the wrapped async tasks rejects, the middleware logs the er
 
 ### Native `waitUntil` fallthrough
 
-On platforms that expose a native execution-context `waitUntil` (Cloudflare Workers, Deno, Bun, Netlify, Vercel Edge, ...), both `waitUntil()` and `waitUntilMiddleware()` delegate straight to `c.executionCtx.waitUntil`:
+Both `waitUntil()` and `waitUntilMiddleware()` look for a native `waitUntil` in this order:
+
+1. `c.executionCtx`: Cloudflare Workers and Pages, or any server that passes an execution context as the third argument of `app.fetch`.
+2. `c.env.context`: Netlify, with `handle` from `@hono/netlify`.
+3. Vercel's request context, the one `waitUntil` from `@vercel/functions` uses.
+
+When there is one:
 
 - `waitUntil()` works **without** the middleware.
 - The middleware becomes a no-op (it will not block, since the runtime already keeps execution alive and reports errors itself).
 
-On runtimes without native `waitUntil` (Node, AWS Lambda, ...), the middleware must be applied and will block until every wrapped task settles.
+On runtimes without native `waitUntil` (Node, Bun, Deno, AWS Lambda, ...), the middleware must be applied and will block until every wrapped task settles.
 
 ## Options
 

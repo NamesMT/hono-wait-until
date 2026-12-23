@@ -56,22 +56,40 @@ export interface waitUntilMiddlewareOptions {
 
 type WaitUntilFn = (promise: Promise<unknown>) => void
 
-/**
- * Resolve the runtime's native `waitUntil` when available (Cloudflare Workers, Deno,
- * Bun, Netlify, Vercel Edge, ...) via `c.executionCtx.waitUntil`.
- *
- * Returns `undefined` when the runtime exposes no execution context (Node, AWS Lambda),
- * so callers can fall back to a blocking shim.
- */
-function resolveNativeWaitUntil(c: Context): WaitUntilFn | undefined {
+interface NativeContext { waitUntil?: unknown }
+
+function bindWaitUntil(context: NativeContext | undefined): WaitUntilFn | undefined {
+  return typeof context?.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined
+}
+
+function getExecutionCtx(c: Context): NativeContext | undefined {
   try {
-    const executionCtx = c.executionCtx
-    const waitUntil = executionCtx?.waitUntil
-    return typeof waitUntil === 'function' ? waitUntil.bind(executionCtx) : undefined
+    return c.executionCtx
   }
   catch {
+    // The getter throws when the runtime passed no execution context.
     return undefined
   }
+}
+
+/** Where `@vercel/functions` reads its own `waitUntil` from: `@hono/vercel` does not pass a context. */
+const VERCEL_REQUEST_CONTEXT = Symbol.for('@vercel/request-context')
+
+function getVercelContext(): NativeContext | undefined {
+  return (globalThis as { [VERCEL_REQUEST_CONTEXT]?: { get?: () => NativeContext | undefined } })[VERCEL_REQUEST_CONTEXT]?.get?.()
+}
+
+/**
+ * Resolve the platform's native `waitUntil`: Hono's execution context (Cloudflare), the
+ * context `@hono/netlify` puts in `c.env`, or Vercel's request context.
+ *
+ * Returns `undefined` elsewhere (Node, Bun, Deno, AWS Lambda), so callers can fall back to a
+ * blocking shim.
+ */
+function resolveNativeWaitUntil(c: Context): WaitUntilFn | undefined {
+  return bindWaitUntil(getExecutionCtx(c))
+    ?? bindWaitUntil(c.env?.context)
+    ?? bindWaitUntil(getVercelContext())
 }
 
 export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {

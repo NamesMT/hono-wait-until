@@ -1,6 +1,6 @@
 import { waitUntil, WaitUntilList, waitUntilMiddleware } from '#src/index.js'
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 describe('blocking middleware', () => {
   it.each(['context', 'helper'])('waits for tasks registered via %s', async (method) => {
@@ -80,6 +80,60 @@ describe('native waitUntil fallthrough', () => {
     expect(response.status).toBe(200)
     expect(nativeWaitUntil).toHaveBeenCalledWith(task.promise)
     task.resolve()
+  })
+})
+
+describe('platforms that pass no execution context', () => {
+  const vercelContext = Symbol.for('@vercel/request-context')
+  afterEach(() => {
+    delete (globalThis as any)[vercelContext]
+  })
+
+  /** Keeps `this`, so an unbound call fails. */
+  class PlatformContext {
+    tasks: Promise<unknown>[] = []
+    waitUntil(task: Promise<unknown>) {
+      this.tasks.push(task)
+    }
+  }
+
+  it.each(['Netlify', 'Vercel'])('uses the native waitUntil of %s without blocking', async (platform) => {
+    const context = new PlatformContext()
+    if (platform === 'Vercel')
+      (globalThis as any)[vercelContext] = { get: () => context }
+    const task = new Promise<void>(() => {})
+    const app = new Hono()
+      .get('/bare', (c) => {
+        waitUntil(task, c)
+        return c.text('OK')
+      })
+      .use(waitUntilMiddleware())
+      .get('/', (c) => {
+        waitUntil(task, c)
+        return c.text('OK')
+      })
+
+    const env = platform === 'Netlify' ? { context } : undefined
+    for (const path of ['/bare', '/']) {
+      const response = await Promise.race([app.request(path, {}, env), new Promise<void>(resolve => setTimeout(resolve, 50))])
+      expect(response).toMatchObject({ status: 200 })
+    }
+    expect(context.tasks).toEqual([task, task])
+  })
+
+  it.each([undefined, {}])('blocks when the Vercel request context is %s', async (context) => {
+    (globalThis as any)[vercelContext] = { get: () => context }
+    let finished = false
+    const app = new Hono()
+      .use(waitUntilMiddleware())
+      .get('/', (c) => {
+        waitUntil(new Promise<void>(resolve => setTimeout(resolve, 10)).then(() => {
+          finished = true
+        }), c)
+        return c.text('OK')
+      })
+    expect((await app.request('/')).status).toBe(200)
+    expect(finished).toBe(true)
   })
 })
 
