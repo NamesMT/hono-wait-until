@@ -83,6 +83,20 @@ describe('native waitUntil fallthrough', () => {
   })
 })
 
+it('forwards tasks registered via context to the native waitUntil', async () => {
+  const nativeWaitUntil = vi.fn()
+  const task = Promise.resolve()
+  const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
+    .use(waitUntilMiddleware())
+    .get('/', (c) => {
+      c.get('waitUntilList').waitUntil(task)
+      return c.text('OK')
+    })
+  const response = await app.request('/', {}, {}, { waitUntil: nativeWaitUntil } as any)
+  expect(response.status).toBe(200)
+  expect(nativeWaitUntil).toHaveBeenCalledWith(task)
+})
+
 describe('platforms that pass no execution context', () => {
   const vercelContext = Symbol.for('@vercel/request-context')
   afterEach(() => {

@@ -92,14 +92,21 @@ function resolveNativeWaitUntil(c: Context): WaitUntilFn | undefined {
     ?? bindWaitUntil(getVercelContext())
 }
 
+/** A list for `c.get('waitUntilList')` that hands tasks over instead of collecting them. */
+function forwardingList(waitUntil: WaitUntilFn): WaitUntilList {
+  return Object.assign(new WaitUntilList(), { waitUntil })
+}
+
 export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
   return createMiddleware(async (c, next) => {
-    if (options?.continueWithoutSettled)
+    // The platform keeps execution alive for us, so there is nothing to block on.
+    const nativeWaitUntil = resolveNativeWaitUntil(c)
+    if (nativeWaitUntil) {
+      c.set('waitUntilList', forwardingList(nativeWaitUntil))
       return await next()
+    }
 
-    // If the platform already supports native `waitUntil`, fall through to it and
-    // skip our blocking shim entirely — the runtime keeps execution alive for us.
-    if (resolveNativeWaitUntil(c))
+    if (options?.continueWithoutSettled)
       return await next()
 
     const waitUntilList = new WaitUntilList()
