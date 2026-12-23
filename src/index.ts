@@ -112,8 +112,9 @@ function runDetached(promise: Promise<unknown>): void {
 function discardResponse(c: Context): void {
   // Headers of a response whose body is being read cannot be changed.
   if (c.res.body?.locked) {
+    const { headers } = c.res
     c.res = undefined
-    return
+    c.res = new Response(null, { headers })
   }
   for (const name of ['cache-control', 'content-length', 'content-encoding', 'content-range', 'etag', 'last-modified'])
     c.header(name, undefined)
