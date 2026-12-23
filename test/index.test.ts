@@ -211,6 +211,27 @@ describe('failed tasks and the response', () => {
   })
 })
 
+it('accepts tasks from a stream callback after the response was returned', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const failure = new Error('late failure')
+  const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
+    .use(waitUntilMiddleware())
+    .get('/', (c) => {
+      const list = c.get('waitUntilList')
+      return streamText(c, async (stream) => {
+        await stream.write('a')
+        await stream.sleep(5)
+        waitUntil(Promise.reject(failure), c)
+        list.waitUntil(Promise.reject(failure))
+        await stream.write('b')
+      })
+    })
+  const response = await app.request('/')
+  expect(await response.text()).toBe('ab')
+  expect(logged.mock.calls).toEqual([[failure], [failure]])
+  logged.mockRestore()
+})
+
 describe('platforms that pass no execution context', () => {
   const vercelContext = Symbol.for('@vercel/request-context')
   afterEach(() => {

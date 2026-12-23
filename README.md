@@ -55,6 +55,23 @@ If the request handler propagates an error, the middleware waits for registered 
 
 Otherwise, if any of the wrapped async tasks rejects, the middleware logs the errors. A response with status 400 or higher is kept. Any other response is replaced with a `500` (`Some async tasks were rejected`). To keep the response when a task fails, catch the error inside the task.
 
+### Streaming responses
+
+The middleware waits before it returns the response, so a task registered before `streamText()` or `stream()` delays the first byte.
+
+A task registered inside the stream callback is too late to wait for: it runs in the background, and a failure is only logged. On AWS Lambda, `await` it inside the callback instead, or the process can freeze before it finishes.
+
+### AWS Lambda triggers
+
+Trigger routes of [`hono-adapter-aws-lambda`](https://github.com/NamesMT/hono-adapter-aws-lambda) run in their own app, so apply the middleware there too, before adding routes:
+
+```ts
+const triggerFactory = createTriggerFactory(app)
+triggerFactory.internalApp.use(waitUntilMiddleware())
+```
+
+From version 3 of the adapter, a failed task rejects the invocation, so AWS retries the whole event even if the route itself succeeded. Make both idempotent, or catch the error inside the task to accept it.
+
 ### Native `waitUntil` fallthrough
 
 Both `waitUntil()` and `waitUntilMiddleware()` look for a native `waitUntil` in this order:
