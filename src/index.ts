@@ -48,8 +48,8 @@ export class WaitUntilList {
 
 export interface waitUntilMiddlewareOptions {
   /**
-   * Respond immediately without blocking until all async tasks are settled
-   * (basically, disables the middleware's blocking behavior).
+   * Respond immediately without blocking until all async tasks are settled.
+   * Rejections are logged and do not change the response.
    */
   continueWithoutSettled?: boolean
 }
@@ -97,6 +97,11 @@ function forwardingList(waitUntil: WaitUntilFn): WaitUntilList {
   return Object.assign(new WaitUntilList(), { waitUntil })
 }
 
+/** Let a task finish on its own. A rejection is logged, as it would otherwise crash the process. */
+function runDetached(promise: Promise<unknown>): void {
+  promise.then(undefined, reason => console.error(reason))
+}
+
 export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
   return createMiddleware(async (c, next) => {
     // The platform keeps execution alive for us, so there is nothing to block on.
@@ -106,8 +111,12 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
       return await next()
     }
 
-    if (options?.continueWithoutSettled)
+    if (options?.continueWithoutSettled) {
+      // Inside a blocking middleware, tasks still go to its list.
+      if (!c.get('waitUntilList'))
+        c.set('waitUntilList', forwardingList(runDetached))
       return await next()
+    }
 
     const waitUntilList = new WaitUntilList()
     c.set('waitUntilList', waitUntilList)

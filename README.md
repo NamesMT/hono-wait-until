@@ -74,7 +74,9 @@ On runtimes without native `waitUntil` (Node, Bun, Deno, AWS Lambda, ...), the m
 
 ### `continueWithoutSettled`
 
-Pass `{ continueWithoutSettled: true }` to `waitUntilMiddleware` to respond immediately without blocking until all async tasks settle. This effectively disables the middleware and is useful when you have migrated to a platform that supports background async tasks, but want a test run without removing the `waitUntil` wrappers:
+Pass `{ continueWithoutSettled: true }` to `waitUntilMiddleware` to respond immediately without blocking until all async tasks settle. Failed tasks are logged and do not change the response.
+
+Use it on a server that keeps running after the response, such as Node, Bun or Deno. Tasks still running when the process exits are lost. Do not use it on AWS Lambda, which freezes the process once the invocation ends:
 
 ```ts
 app.use(waitUntilMiddleware({ continueWithoutSettled: true }))
