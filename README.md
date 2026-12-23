@@ -126,9 +126,6 @@ One-time setup: publish the package once by hand (npm only offers a trusted publ
 package that already exists), then on npmjs.com enable **Settings → Publishing access → Trusted
 Publishing** for `NamesMT/hono-wait-until` with the workflow filename `release.yml`.
 
-## Roadmap
-- [ ] Become the legendary 10000x developer
-
 ## License [![License][license-src]][license-href]
 [MIT](./LICENSE) License © 2025 [NamesMT](https://github.com/NamesMT)
 

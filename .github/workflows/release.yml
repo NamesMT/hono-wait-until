@@ -14,8 +14,6 @@ name: Release
 #     workflow filename `release.yml`
 #   * a public repository gives `npm publish --provenance` an attestation that links the tarball
 #     to this workflow run (drop the flag if the repository is ever made private again)
-#
-# Cut from starter-ts/.github/workflows/release.yml — keep the two in sync.
 
 on:
   workflow_dispatch:
