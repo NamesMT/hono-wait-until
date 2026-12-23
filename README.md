@@ -66,7 +66,7 @@ Both `waitUntil()` and `waitUntilMiddleware()` look for a native `waitUntil` in 
 When there is one:
 
 - `waitUntil()` works **without** the middleware.
-- The middleware becomes a no-op (it will not block, since the runtime already keeps execution alive and reports errors itself).
+- The middleware does not block, since the runtime already keeps execution alive and reports errors itself. `c.get('waitUntilList').waitUntil()` calls the native one.
 
 On runtimes without native `waitUntil` (Node, Bun, Deno, AWS Lambda, ...), the middleware must be applied and will block until every wrapped task settles.
 
