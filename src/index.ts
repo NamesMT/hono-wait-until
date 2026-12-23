@@ -2,6 +2,8 @@ import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
 
+type WaitUntilFn = (promise: Promise<unknown>) => void
+
 /**
  * A self-contained `waitUntil` shim for runtimes that don't expose a native
  * execution-context `waitUntil` (Node, AWS Lambda, ...).
@@ -14,13 +16,19 @@ export class WaitUntilList {
 
   private promises: Promise<PromiseSettledResult<unknown>>[] = []
 
+  /** @param onLate Receives promises added after the list has settled. */
+  constructor(private readonly onLate?: WaitUntilFn) {}
+
   /**
    * Add a promise to the list.
-   * @throws if the list has already been settled.
+   * @throws if the list has already been settled and there is no `onLate`.
    */
   waitUntil = (promise: Promise<unknown>): void => {
-    if (this.settled)
+    if (this.settled) {
+      if (this.onLate)
+        return this.onLate(promise)
       throw new Error('WaitUntilList is already settled')
+    }
 
     // A task can reject while the request handler is still running.
     this.promises.push(promise.then(
@@ -53,8 +61,6 @@ export interface waitUntilMiddlewareOptions {
    */
   continueWithoutSettled?: boolean
 }
-
-type WaitUntilFn = (promise: Promise<unknown>) => void
 
 interface NativeContext { waitUntil?: unknown }
 
@@ -126,7 +132,8 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
     }
 
     const outerList = c.get('waitUntilList')
-    const waitUntilList = new WaitUntilList()
+    // A stream callback can register tasks after the response is returned: too late to block.
+    const waitUntilList = new WaitUntilList(runDetached)
     c.set('waitUntilList', waitUntilList)
 
     const errorsFound: unknown[] = []
@@ -141,7 +148,7 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
       }
       if (errorsFound.length)
         console.error(errorsFound)
-      // This list is closed now, but an outer middleware may still register tasks.
+      // Nothing waits for this list anymore, but an outer middleware may still register tasks.
       if (outerList)
         c.set('waitUntilList', outerList)
     }
