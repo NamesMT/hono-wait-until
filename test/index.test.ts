@@ -119,6 +119,29 @@ it.each(['context', 'helper'])('continueWithoutSettled responds at once and logs
   logged.mockRestore()
 })
 
+it('keeps the outer middleware usable when it is applied twice', async () => {
+  const task = Promise.withResolvers<void>()
+  const inner = new Hono()
+    .use(waitUntilMiddleware())
+    .get('/', c => c.text('OK'))
+  const app = new Hono()
+    .use(waitUntilMiddleware())
+    .use(async (c, next) => {
+      await next()
+      waitUntil(task.promise, c)
+    })
+    .route('/', inner)
+
+  const received = vi.fn()
+  const response = Promise.resolve(app.request('/')).then(received)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const respondedEarly = received.mock.calls.length > 0
+  task.resolve()
+  await response
+  expect(respondedEarly).toBe(false)
+  expect(received).toHaveBeenCalledWith(expect.objectContaining({ status: 200 }))
+})
+
 describe('platforms that pass no execution context', () => {
   const vercelContext = Symbol.for('@vercel/request-context')
   afterEach(() => {

@@ -118,6 +118,7 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
       return await next()
     }
 
+    const outerList = c.get('waitUntilList')
     const waitUntilList = new WaitUntilList()
     c.set('waitUntilList', waitUntilList)
 
@@ -133,6 +134,9 @@ export function waitUntilMiddleware(options?: waitUntilMiddlewareOptions) {
       }
       if (errorsFound.length)
         console.error(errorsFound)
+      // This list is closed now, but an outer middleware may still register tasks.
+      if (outerList)
+        c.set('waitUntilList', outerList)
     }
 
     if (errorsFound.length) {
