@@ -1,10 +1,10 @@
 # AGENTS.md
 
 `hono-wait-until` is a small ESM-only Hono helper: `waitUntil()` and `waitUntilMiddleware()`
-keep background async work alive after the response returns. With a native execution-context
-`waitUntil` (Cloudflare Workers, Deno, Bun, ...) `waitUntil()` calls `c.executionCtx.waitUntil`
-and the middleware is a no-op; without one (Node, AWS Lambda, ...) the middleware collects the
-wrapped promises and blocks until they settle. `hono` is a required peer dependency; Node >= 22.
+keep background async work alive after the response returns. With a native `waitUntil`
+(Cloudflare, Netlify, Vercel) `waitUntil()` calls it and the middleware does not block; without
+one (Node, Bun, Deno, AWS Lambda, ...) the middleware collects the wrapped promises and blocks
+until they settle. `hono` is a required peer dependency; Node >= 22.
 
 ## Docs
 
@@ -102,8 +102,8 @@ push, GitHub release and npm publish. One-time trusted-publisher setup is in the
 - `dist/` and `coverage/` are gitignored; a stale local `dist/` may exist.
 - `prepack` builds `dist/` for both packing and publishing.
 - `waitUntilMiddleware({ continueWithoutSettled: true })` calls `next()` without creating the list, so on a runtime without native `waitUntil` a later `waitUntil()` throws — it is a migration aid for edge platforms, not a portable option.
-- `waitUntil()` re-resolves the native execution context on every call, so it is safe without the middleware on edge runtimes.
-- `waitUntil()` throws when there is no native execution context and the middleware was not applied.
+- `waitUntil()` re-resolves the native `waitUntil` on every call, so it is safe without the middleware on Cloudflare, Netlify and Vercel.
+- `waitUntil()` throws when there is no native `waitUntil` and the middleware was not applied.
 - A rejected wrapped promise makes the middleware log the reasons and throw `HTTPException(500, 'Some async tasks were rejected')`, so the request fails after the response was produced.
 - `WaitUntilList.waitUntilSettled()` marks the list settled and `waitUntil()` on a settled list throws `WaitUntilList is already settled`.
 - `repository.url` must keep the canonical `NamesMT` casing — with `--provenance`, npm fails the publish when the URL owner does not match the GitHub owner.
