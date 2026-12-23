@@ -1,5 +1,7 @@
+import type { Context, Handler } from 'hono'
 import { waitUntil, WaitUntilList, waitUntilMiddleware } from '#src/index.js'
 import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 describe('blocking middleware', () => {
@@ -140,6 +142,49 @@ it('keeps the outer middleware usable when it is applied twice', async () => {
   await response
   expect(respondedEarly).toBe(false)
   expect(received).toHaveBeenCalledWith(expect.objectContaining({ status: 200 }))
+})
+
+describe('failed tasks and the response', () => {
+  const failTask = (c: Context) => waitUntil(Promise.reject(new Error('task failed')), c)
+
+  it.each<[number, Handler]>([
+    [401, (c) => {
+      failTask(c)
+      throw new HTTPException(401, { message: 'original' })
+    }],
+    [404, (c) => {
+      failTask(c)
+      return c.text('original', 404)
+    }],
+  ])('keeps an error response with status %i', async (status, handler) => {
+    const app = new Hono().use(waitUntilMiddleware()).get('/', handler)
+    const response = await app.request('/')
+    expect(response.status).toBe(status)
+    expect(await response.text()).toBe('original')
+  })
+
+  // hono-adapter-aws-lambda decides from `c.error` whether to reject a trigger invocation.
+  it('reports the first failure in c.error', async () => {
+    const thrown = new Error('route failed')
+    const errors: (Error | undefined)[] = []
+    const app = new Hono()
+      .use(async (c, next) => {
+        await next()
+        errors.push(c.error)
+      })
+      .use(waitUntilMiddleware())
+      .get('/throws', (c) => {
+        failTask(c)
+        throw thrown
+      })
+      .get('/returns', (c) => {
+        failTask(c)
+        return c.text('invalid', 422)
+      })
+    await app.request('/throws')
+    await app.request('/returns')
+    expect(errors).toEqual([thrown, expect.objectContaining({ message: 'Some async tasks were rejected' })])
+  })
 })
 
 describe('platforms that pass no execution context', () => {
