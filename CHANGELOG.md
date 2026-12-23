@@ -1,6 +1,36 @@
 # Changelog
 
 
+## v2.2.0
+
+[compare changes](https://github.com/NamesMT/hono-wait-until/compare/v2.1.5...v2.2.0)
+
+### 🩹 Fixes
+
+- Drain background tasks when request errors propagate ([535e60b](https://github.com/NamesMT/hono-wait-until/commit/535e60b))
+- Use the native waitUntil of Netlify and Vercel ([19bd186](https://github.com/NamesMT/hono-wait-until/commit/19bd186))
+- Provide the context waitUntilList on native platforms ([431b701](https://github.com/NamesMT/hono-wait-until/commit/431b701))
+- Keep waitUntil working with continueWithoutSettled on every runtime ([e1fe241](https://github.com/NamesMT/hono-wait-until/commit/e1fe241))
+- Keep the outer task list open when the middleware is applied twice ([06ff56d](https://github.com/NamesMT/hono-wait-until/commit/06ff56d))
+- Keep the original error response when a background task also fails ([d870645](https://github.com/NamesMT/hono-wait-until/commit/d870645))
+- Discard the replaced body and its headers when a background task fails ([9cf464e](https://github.com/NamesMT/hono-wait-until/commit/9cf464e))
+- Accept waitUntil calls from stream callbacks ([3d083d7](https://github.com/NamesMT/hono-wait-until/commit/3d083d7))
+- Do not cache a failed response or hide why it failed ([f1fd500](https://github.com/NamesMT/hono-wait-until/commit/f1fd500))
+- Keep the headers of a replaced response that is being read ([85d9913](https://github.com/NamesMT/hono-wait-until/commit/85d9913))
+
+### 📖 Documentation
+
+- Remove outdated notes and dead pointers ([745cfdd](https://github.com/NamesMT/hono-wait-until/commit/745cfdd))
+
+### 🤖 CI
+
+- Check npm provenance metadata and support guarded publish-only retries ([b49a857](https://github.com/NamesMT/hono-wait-until/commit/b49a857))
+- Update Node actions and limit checkout credentials to read-only fetches ([eab76ce](https://github.com/NamesMT/hono-wait-until/commit/eab76ce))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+
 ## v2.1.5
 
 [compare changes](https://github.com/NamesMT/hono-wait-until/compare/v2.1.4...v2.1.5)
