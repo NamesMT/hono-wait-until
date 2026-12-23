@@ -97,6 +97,28 @@ it('forwards tasks registered via context to the native waitUntil', async () => 
   expect(nativeWaitUntil).toHaveBeenCalledWith(task)
 })
 
+it.each(['context', 'helper'])('continueWithoutSettled responds at once and logs failures via %s', async (method) => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const task = Promise.withResolvers<void>()
+  const app = new Hono<{ Variables: { waitUntilList: WaitUntilList } }>()
+    .use(waitUntilMiddleware({ continueWithoutSettled: true }))
+    .get('/', (c) => {
+      if (method === 'context')
+        c.get('waitUntilList').waitUntil(task.promise)
+      else
+        waitUntil(task.promise, c)
+      return c.text('OK')
+    })
+  const response = await app.request('/')
+  expect(response.status).toBe(200)
+
+  const failure = new Error('late failure')
+  task.reject(failure)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(logged).toHaveBeenCalledExactlyOnceWith(failure)
+  logged.mockRestore()
+})
+
 describe('platforms that pass no execution context', () => {
   const vercelContext = Symbol.for('@vercel/request-context')
   afterEach(() => {
